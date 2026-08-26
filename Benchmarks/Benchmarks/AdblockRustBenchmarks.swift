@@ -76,4 +76,70 @@ let benchmarks: @Sendable () -> Void = {
       blackHole(try AdblockEngine.contentBlockingRules(fromFilterSet: sampleFilters))
     }
   }
+
+  // Realistic-scale workload (deterministic ~9.5k-rule synthetic filter list)
+
+  Benchmark(
+    "large: engine init from filter set",
+    configuration: .init(metrics: defaultMetrics)
+  ) { _ in
+    blackHole(try AdblockEngine(rules: LargeFilterSet.text))
+  }
+
+  Benchmark(
+    "large: match hot path",
+    configuration: .init(metrics: defaultMetrics)
+  ) { benchmark in
+    benchmark.startMeasurement()
+    for _ in benchmark.scaledIterations {
+      blackHole(
+        largeEngine.match(
+          url: "https://ads.tracking-42.com/video/preroll.mp4",
+          hostname: "ads.tracking-42.com",
+          sourceHostname: "www.example.org",
+          resourceType: .media,
+          thirdParty: true
+        )
+      )
+    }
+    benchmark.stopMeasurement()
+  }
+
+  Benchmark(
+    "large: shouldBlock",
+    configuration: .init(metrics: defaultMetrics)
+  ) { benchmark in
+    benchmark.startMeasurement()
+    for _ in benchmark.scaledIterations {
+      blackHole(
+        largeEngine.shouldBlock(
+          requestURL: largeRequestURL,
+          sourceURL: largeSourceURL,
+          resourceType: .media
+        )
+      )
+    }
+    benchmark.stopMeasurement()
+  }
+
+  Benchmark(
+    "large: serialize engine",
+    configuration: .init(metrics: defaultMetrics)
+  ) { _ in
+    blackHole(try largeEngine.serialize())
+  }
+
+  Benchmark(
+    "large: deserialize engine",
+    configuration: .init(metrics: defaultMetrics)
+  ) { _ in
+    blackHole(try AdblockEngine(serializedData: largeSerialized))
+  }
+
+  Benchmark(
+    "large: content blocking rules conversion",
+    configuration: .init(metrics: defaultMetrics)
+  ) { _ in
+    blackHole(try AdblockEngine.contentBlockingRules(fromFilterSet: LargeFilterSet.text))
+  }
 }
