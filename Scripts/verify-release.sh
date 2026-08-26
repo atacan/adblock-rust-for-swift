@@ -25,12 +25,13 @@ import PackageDescription
 
 let package = Package(
   name: "VerifyRelease",
-  targets: [
-    .executableTarget(name: "App", dependencies: ["AdblockRust"]),
-    .testTarget(name: "SmokeTests", dependencies: ["AdblockRust"]),
-  ],
+  platforms: [.macOS(.v11)],
   dependencies: [
     .package(url: "${REPO_URL}", exact: "${VERSION}")
+  ],
+  targets: [
+    .executableTarget(name: "App", dependencies: [.product(name: "AdblockRust", package: "adblock-rust-for-swift")]),
+    .testTarget(name: "SmokeTests", dependencies: [.product(name: "AdblockRust", package: "adblock-rust-for-swift")]),
   ]
 )
 EOF
@@ -41,7 +42,7 @@ cat > "$WORKDIR/Sources/App/main.swift" <<'EOF'
 import AdblockRust
 import Foundation
 
-let engine = AdblockEngine(rules: "||ads.example.com^\n@@||good.example.com^")
+let engine = try AdblockEngine(rules: "||ads.example.com^\n@@||good.example.com^")
 let blocked = engine.match(url: "https://ads.example.com/ad.js",
                           hostname: "ads.example.com",
                           sourceHostname: "news.example.com",
@@ -70,7 +71,7 @@ import XCTest
 
 final class SmokeTests: XCTestCase {
   func testRoundTrip() throws {
-    let engine = AdblockEngine(rules: "||ads.example.com^")
+    let engine = try AdblockEngine(rules: "||ads.example.com^")
     XCTAssertTrue(engine.match(url: "https://ads.example.com/a.js",
                                hostname: "ads.example.com",
                                sourceHostname: "example.org",
