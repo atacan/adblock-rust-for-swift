@@ -34,13 +34,9 @@ pub struct AbrEngine {
     engine: Engine,
 }
 
-fn empty_c_string() -> *mut c_char {
-    CString::new("").unwrap().into_raw()
-}
-
 fn string_to_c(value: String) -> *mut c_char {
     CString::new(value)
-        .unwrap_or_else(|_| CString::new("").unwrap())
+        .unwrap_or_else(|_| CString::default())
         .into_raw()
 }
 
@@ -56,6 +52,21 @@ unsafe fn bytes<'a>(data: *const u8, len: usize) -> Option<&'a [u8]> {
         return None;
     }
     Some(slice::from_raw_parts(data, len))
+}
+
+fn request_type_str(value: u32) -> Option<&'static str> {
+    match value {
+        0 => Some("document"),
+        1 => Some("subdocument"),
+        2 => Some("script"),
+        3 => Some("image"),
+        4 => Some("stylesheet"),
+        5 => Some("xmlhttprequest"),
+        6 => Some("media"),
+        7 => Some("font"),
+        8 => Some("other"),
+        _ => None,
+    }
 }
 
 fn engine_from_rules(rules: &str) -> Engine {
@@ -134,56 +145,34 @@ pub unsafe extern "C" fn abr_engine_matches(
     url: *const c_char,
     hostname: *const c_char,
     source_hostname: *const c_char,
-    request_type: *const c_char,
+    request_type: u32,
     third_party_request: bool,
     previously_matched_rule: bool,
     force_check_exceptions: bool,
 ) -> AbrMatchResult {
+    const NO_MATCH: AbrMatchResult = AbrMatchResult {
+        matched: false,
+        important: false,
+        has_exception: false,
+        redirect: ptr::null_mut(),
+        rewritten_url: ptr::null_mut(),
+    };
+
     if engine.is_null() {
-        return AbrMatchResult {
-            matched: false,
-            important: false,
-            has_exception: false,
-            redirect: empty_c_string(),
-            rewritten_url: empty_c_string(),
-        };
+        return NO_MATCH;
     }
 
     let Some(url) = c_str(url) else {
-        return AbrMatchResult {
-            matched: false,
-            important: false,
-            has_exception: false,
-            redirect: empty_c_string(),
-            rewritten_url: empty_c_string(),
-        };
+        return NO_MATCH;
     };
     let Some(hostname) = c_str(hostname) else {
-        return AbrMatchResult {
-            matched: false,
-            important: false,
-            has_exception: false,
-            redirect: empty_c_string(),
-            rewritten_url: empty_c_string(),
-        };
+        return NO_MATCH;
     };
     let Some(source_hostname) = c_str(source_hostname) else {
-        return AbrMatchResult {
-            matched: false,
-            important: false,
-            has_exception: false,
-            redirect: empty_c_string(),
-            rewritten_url: empty_c_string(),
-        };
+        return NO_MATCH;
     };
-    let Some(request_type) = c_str(request_type) else {
-        return AbrMatchResult {
-            matched: false,
-            important: false,
-            has_exception: false,
-            redirect: empty_c_string(),
-            rewritten_url: empty_c_string(),
-        };
+    let Some(request_type) = request_type_str(request_type) else {
+        return NO_MATCH;
     };
 
     let result = (*engine).engine.check_network_request_subset(
@@ -202,11 +191,11 @@ pub unsafe extern "C" fn abr_engine_matches(
         matched: result.matched,
         important: result.important,
         has_exception: result.exception.is_some(),
-        redirect: result
-            .redirect
+        redirect: result.redirect.map(string_to_c).unwrap_or(ptr::null_mut()),
+        rewritten_url: result
+            .rewritten_url
             .map(string_to_c)
-            .unwrap_or_else(empty_c_string),
-        rewritten_url: result.rewritten_url.map(string_to_c).unwrap_or_else(empty_c_string),
+            .unwrap_or(ptr::null_mut()),
     }
 }
 
@@ -256,7 +245,7 @@ pub unsafe extern "C" fn abr_content_blocking_rules_from_filter_set(
     let Some(rules) = bytes(rules, rules_len) else {
         return AbrContentBlockingRulesResult {
             ok: false,
-            rules_json: empty_c_string(),
+            rules_json: ptr::null_mut(),
             truncated: false,
             error_message: string_to_c("rules pointer was null".to_string()),
         };
@@ -265,7 +254,7 @@ pub unsafe extern "C" fn abr_content_blocking_rules_from_filter_set(
     let Ok(rules) = std::str::from_utf8(rules) else {
         return AbrContentBlockingRulesResult {
             ok: false,
-            rules_json: empty_c_string(),
+            rules_json: ptr::null_mut(),
             truncated: false,
             error_message: string_to_c("rules were not valid UTF-8".to_string()),
         };
@@ -283,7 +272,7 @@ pub unsafe extern "C" fn abr_content_blocking_rules_from_filter_set(
     let Ok((mut content_blocking_rules, _)) = filter_set.into_content_blocking() else {
         return AbrContentBlockingRulesResult {
             ok: false,
-            rules_json: empty_c_string(),
+            rules_json: ptr::null_mut(),
             truncated: false,
             error_message: string_to_c("failed to convert rules to content blockers".to_string()),
         };
@@ -303,11 +292,11 @@ pub unsafe extern "C" fn abr_content_blocking_rules_from_filter_set(
             ok: true,
             rules_json: string_to_c(rules_json),
             truncated,
-            error_message: empty_c_string(),
+            error_message: ptr::null_mut(),
         },
         Err(error) => AbrContentBlockingRulesResult {
             ok: false,
-            rules_json: empty_c_string(),
+            rules_json: ptr::null_mut(),
             truncated,
             error_message: string_to_c(error.to_string()),
         },

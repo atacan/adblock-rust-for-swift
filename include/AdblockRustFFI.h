@@ -11,6 +11,18 @@ extern "C" {
 
 typedef struct AbrEngine AbrEngine;
 
+typedef enum AbrResourceType {
+  AbrResourceTypeDocument = 0,
+  AbrResourceTypeSubdocument = 1,
+  AbrResourceTypeScript = 2,
+  AbrResourceTypeImage = 3,
+  AbrResourceTypeStylesheet = 4,
+  AbrResourceTypeXmlHttpRequest = 5,
+  AbrResourceTypeMedia = 6,
+  AbrResourceTypeFont = 7,
+  AbrResourceTypeOther = 8,
+} AbrResourceType;
+
 typedef struct AbrByteBuffer {
   uint8_t* data;
   size_t len;
@@ -44,7 +56,7 @@ AbrMatchResult abr_engine_matches(const AbrEngine* engine,
                                   const char* url,
                                   const char* hostname,
                                   const char* source_hostname,
-                                  const char* request_type,
+                                  AbrResourceType request_type,
                                   bool third_party_request,
                                   bool previously_matched_rule,
                                   bool force_check_exceptions);
