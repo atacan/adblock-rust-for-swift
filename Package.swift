@@ -31,6 +31,10 @@ let package = Package(
     .target(
       name: "AdblockRust",
       dependencies: ["CAdblockRust"]
+    ),
+    .testTarget(
+      name: "AdblockRustTests",
+      dependencies: ["AdblockRust"]
     )
   ]
 )
