@@ -26,6 +26,7 @@ typedef enum AbrResourceType {
 typedef struct AbrByteBuffer {
   uint8_t* data;
   size_t len;
+  size_t capacity;
 } AbrByteBuffer;
 
 typedef struct AbrMatchResult {
