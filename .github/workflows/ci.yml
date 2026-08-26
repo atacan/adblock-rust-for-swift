@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    # The binary target ships an XCFramework, so an Apple host is required.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift build (no ADBLOCK_RUST_XCFRAMEWORK_PATH)
+        run: swift build
+
+      - name: Swift test
+        run: swift test
+
+  rust-build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Rust FFI (host target)
+        run: cargo build --manifest-path Native/adblock-rust-ffi/Cargo.toml --release
+
+      - name: Rust tests
+        run: cargo test --manifest-path Native/adblock-rust-ffi/Cargo.toml

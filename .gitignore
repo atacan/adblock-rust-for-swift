@@ -7,3 +7,4 @@ Release/
 Examples/*/.build/
 Examples/*.app/
 Examples/*/*.app/
+.benchmarkBaselines/
