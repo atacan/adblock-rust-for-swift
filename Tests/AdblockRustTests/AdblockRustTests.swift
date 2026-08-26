@@ -1,4 +1,5 @@
 import XCTest
+import CAdblockRust
 @testable import AdblockRust
 
 final class AdblockEngineTests: XCTestCase {
@@ -66,15 +67,18 @@ final class AdblockEngineTests: XCTestCase {
     XCTAssertTrue(result.hasException)
   }
 
-  func testInvalidUTF8Throws() {
-    var bad = Data("||example.com^".utf8)
-    bad.append(0xFF)
-    let invalid = String(decoding: bad, as: UTF8.self)
-    // Force a String whose UTF-8 view contains invalid scalar bytes is not
-    // possible through safe String construction; instead exercise the null
-    // pointer path via empty rules (valid) and rely on FFI-level validation.
-    _ = invalid
-    XCTAssertNoThrow(try AdblockEngine(rules: ""))
+  func testInvalidUTF8RejectedAtFFILevel() {
+    // Swift String cannot hold invalid UTF-8, so exercise the FFI directly
+    // with bytes that are not valid UTF-8.
+    var error: UnsafeMutablePointer<CChar>?
+    var bytes = Array("||example.com^".utf8)
+    bytes.append(0xFF)
+    let engine = bytes.withUnsafeBufferPointer { buffer in
+      abr_engine_from_rules(buffer.baseAddress, buffer.count, &error)
+    }
+    XCTAssertNil(engine)
+    XCTAssertNotNil(error)
+    abr_free_string(error)
   }
 
   func testSerializeRoundTrip() throws {
