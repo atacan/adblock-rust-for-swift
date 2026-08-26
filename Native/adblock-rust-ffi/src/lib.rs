@@ -11,6 +11,7 @@ const MAX_IOS_CONTENT_BLOCKER_RULES: usize = 150_000;
 pub struct AbrByteBuffer {
     data: *mut u8,
     len: usize,
+    capacity: usize,
 }
 
 #[repr(C)]
@@ -205,6 +206,7 @@ pub unsafe extern "C" fn abr_engine_serialize(engine: *const AbrEngine) -> AbrBy
         return AbrByteBuffer {
             data: ptr::null_mut(),
             len: 0,
+            capacity: 0,
         };
     }
 
@@ -212,6 +214,7 @@ pub unsafe extern "C" fn abr_engine_serialize(engine: *const AbrEngine) -> AbrBy
     let buffer = AbrByteBuffer {
         data: data.as_mut_ptr(),
         len: data.len(),
+        capacity: data.capacity(),
     };
     std::mem::forget(data);
     buffer
@@ -220,7 +223,7 @@ pub unsafe extern "C" fn abr_engine_serialize(engine: *const AbrEngine) -> AbrBy
 #[no_mangle]
 pub unsafe extern "C" fn abr_free_byte_buffer(buffer: AbrByteBuffer) {
     if !buffer.data.is_null() {
-        drop(Vec::from_raw_parts(buffer.data, buffer.len, buffer.len));
+        drop(Vec::from_raw_parts(buffer.data, buffer.len, buffer.capacity));
     }
 }
 
