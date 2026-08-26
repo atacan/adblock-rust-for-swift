@@ -32,6 +32,20 @@ public final class AdblockEngine {
     case media
     case font
     case other
+
+    fileprivate var ffiValue: AbrResourceType {
+      switch self {
+      case .document: return AbrResourceTypeDocument
+      case .subdocument: return AbrResourceTypeSubdocument
+      case .script: return AbrResourceTypeScript
+      case .image: return AbrResourceTypeImage
+      case .stylesheet: return AbrResourceTypeStylesheet
+      case .xmlhttprequest: return AbrResourceTypeXmlHttpRequest
+      case .media: return AbrResourceTypeMedia
+      case .font: return AbrResourceTypeFont
+      case .other: return AbrResourceTypeOther
+      }
+    }
   }
 
   public struct MatchResult: Sendable {
@@ -101,18 +115,16 @@ public final class AdblockEngine {
     let result = url.withCString { urlPointer in
       hostname.withCString { hostnamePointer in
         sourceHostname.withCString { sourcePointer in
-          resourceType.rawValue.withCString { resourceTypePointer in
-            abr_engine_matches(
-              raw,
-              urlPointer,
-              hostnamePointer,
-              sourcePointer,
-              resourceTypePointer,
-              thirdParty,
-              previouslyMatchedRule,
-              forceCheckExceptions
-            )
-          }
+          abr_engine_matches(
+            raw,
+            urlPointer,
+            hostnamePointer,
+            sourcePointer,
+            resourceType.ffiValue,
+            thirdParty,
+            previouslyMatchedRule,
+            forceCheckExceptions
+          )
         }
       }
     }
