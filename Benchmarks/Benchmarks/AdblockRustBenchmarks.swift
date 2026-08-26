@@ -87,7 +87,7 @@ let benchmarks: @Sendable () -> Void = {
   }
 
   Benchmark(
-    "large: match hot path",
+    "large: match miss",
     configuration: .init(metrics: defaultMetrics)
   ) { benchmark in
     benchmark.startMeasurement()
@@ -98,6 +98,27 @@ let benchmarks: @Sendable () -> Void = {
           hostname: "ads.tracking-42.com",
           sourceHostname: "www.example.org",
           resourceType: .media,
+          thirdParty: true
+        )
+      )
+    }
+    benchmark.stopMeasurement()
+  }
+
+  // The fixture generates ||tracking-49.co^$xmlhttprequest,third-party
+  // (i = 49), so this request deterministically matches a network rule.
+  Benchmark(
+    "large: match hit",
+    configuration: .init(metrics: defaultMetrics)
+  ) { benchmark in
+    benchmark.startMeasurement()
+    for _ in benchmark.scaledIterations {
+      blackHole(
+        largeEngine.match(
+          url: "https://tracking-49.co/ads/banner.js",
+          hostname: "tracking-49.co",
+          sourceHostname: "www.example.org",
+          resourceType: .xmlhttprequest,
           thirdParty: true
         )
       )
