@@ -51,8 +51,12 @@ The script builds these Rust targets:
 
 For app consumers, add the GitHub package URL in Xcode or in `Package.swift`:
 
+> Note: do **not** use package version `0.0.2` — its Git tag points to stale
+> source predating the new FFI ABI. Use `0.0.3` or later. The binary artifact
+> referenced by `0.0.3+` is hosted under the GitHub release `0.0.2`.
+
 ```swift
-.package(url: "https://github.com/atacan/adblock-rust-for-swift.git", from: "0.0.1")
+.package(url: "https://github.com/atacan/adblock-rust-for-swift.git", from: "0.0.3")
 ```
 
 Then add the product to your target:
