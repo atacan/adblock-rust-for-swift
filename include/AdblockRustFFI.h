@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef ADBLOCK_RUST_FFI_H
 #define ADBLOCK_RUST_FFI_H
 

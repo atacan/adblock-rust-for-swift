@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import AdblockRust
 import AppKit
 import Foundation

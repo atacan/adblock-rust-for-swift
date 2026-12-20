@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
 # Development-only fast build: builds a single-host-architecture macOS slice
 # and packages it as an XCFramework under .build/ for local benchmarking.
 # Usage: ADBLOCK_RUST_XCFRAMEWORK_PATH=.build/local/CAdblockRust.xcframework swift package benchmark ...

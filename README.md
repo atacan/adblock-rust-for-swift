@@ -260,3 +260,7 @@ swift package compute-checksum Release/CAdblockRust.xcframework.zip
 Important: GitHub Release asset URLs should be immutable for each tag. Do not
 replace the zip behind an existing tag unless you also update `Package.swift`
 with the new checksum and retag appropriately.
+
+## License
+
+The Swift package, the C header and the FFI crate are under the Apache License, Version 2.0: see [LICENSE](LICENSE). The binary framework also holds adblock-rust and other Rust crates, unmodified, under their own licences, some under the Mozilla Public License 2.0: [NOTICE](NOTICE) lists them and where their source is.

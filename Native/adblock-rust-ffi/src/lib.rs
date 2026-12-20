@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
 use adblock::request::Request;
 use adblock::Engine;

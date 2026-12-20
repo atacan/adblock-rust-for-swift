@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
 # verify-release.sh — validate that a published package tag resolves and works
 # for a real remote SwiftPM consumer, with no local overrides.
 #
