@@ -115,4 +115,58 @@ final class AdblockEngineTests: XCTestCase {
     XCTAssertFalse(engine.shouldBlock(requestURL: request, sourceURL: firstPartySource, resourceType: .script))
     XCTAssertTrue(engine.shouldBlock(requestURL: request, sourceURL: thirdPartySource, resourceType: .script))
   }
+
+  private func match(
+    _ rules: String,
+    host: String,
+    resourceType: AdblockEngine.ResourceType = .script,
+    previouslyMatchedRule: Bool = false
+  ) throws -> AdblockEngine.MatchResult {
+    try AdblockEngine(rules: rules).match(
+      url: "https://\(host)/a.js",
+      hostname: host,
+      sourceHostname: "www.example.org",
+      resourceType: resourceType,
+      thirdParty: true,
+      previouslyMatchedRule: previouslyMatchedRule
+    )
+  }
+
+  func testExceptionOverridesBlockUnlessImportant() throws {
+    let normal = try match("||x.example.com^\n@@||x.example.com^", host: "x.example.com")
+    XCTAssertFalse(normal.matched)
+    XCTAssertTrue(normal.hasException)
+
+    let important = try match(
+      "||x.example.com^$important\n@@||x.example.com^", host: "x.example.com")
+    XCTAssertTrue(important.matched)
+    XCTAssertTrue(important.important)
+    XCTAssertFalse(important.hasException)
+  }
+
+  func testPreviouslyMatchedRuleBlocksUnlessExcepted() throws {
+    let noRule = try match(
+      "||other.example.com^", host: "x.example.com", previouslyMatchedRule: true)
+    XCTAssertTrue(noRule.matched)
+
+    let excepted = try match(
+      "@@||x.example.com^", host: "x.example.com", previouslyMatchedRule: true)
+    XCTAssertFalse(excepted.matched)
+    XCTAssertTrue(excepted.hasException)
+  }
+
+  func testRulesNeedingUnexposedRequestInfoDoNotMatch() throws {
+    // The FFI passes no HTTP method and has no popup resource type, so these
+    // rules must stay inert instead of blocking every request to the host.
+    XCTAssertFalse(try match("||x.example.com^$method=post", host: "x.example.com").matched)
+    XCTAssertFalse(
+      try match("||x.example.com^$popup", host: "x.example.com", resourceType: .document).matched)
+  }
+
+  func testSerializedDataFromAnotherFormatVersionIsRejected() throws {
+    var data = try AdblockEngine(rules: filters).serialize()
+    // Byte 4, after the 4-byte magic, is the format version.
+    data[4] -= 1
+    XCTAssertThrowsError(try AdblockEngine(serializedData: data))
+  }
 }

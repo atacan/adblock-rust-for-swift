@@ -73,8 +73,8 @@ fn request_type_str(value: u32) -> Option<&'static str> {
 
 fn engine_from_rules(rules: &str) -> Engine {
     let mut filter_set = FilterSet::new(false);
-    filter_set.add_filter_list(rules, ParseOptions::default());
-    Engine::from_filter_set(filter_set, true)
+    filter_set.add_filter_list(rules.to_string(), ParseOptions::default());
+    Engine::new_with_filter_set(filter_set)
 }
 
 #[no_mangle]
@@ -178,19 +178,21 @@ pub unsafe extern "C" fn abr_engine_matches(
     };
 
     let result = (*engine).engine.check_network_request_subset(
-        &Request::preparsed(
+        &Request::new_preparsed(
             url,
             hostname,
             source_hostname,
             request_type,
             third_party_request,
+            // The C API does not carry the HTTP method; empty means unknown.
+            "",
         ),
         previously_matched_rule,
         force_check_exceptions,
     );
 
     AbrMatchResult {
-        matched: result.matched,
+        matched: result.should_block(),
         important: result.important,
         has_exception: result.exception.is_some(),
         redirect: result.redirect.map(string_to_c).unwrap_or(ptr::null_mut()),
@@ -266,7 +268,7 @@ pub unsafe extern "C" fn abr_content_blocking_rules_from_filter_set(
 
     let mut filter_set = FilterSet::new(true);
     filter_set.add_filter_list(
-        rules,
+        rules.to_string(),
         ParseOptions {
             rule_types: RuleTypes::NetworkOnly,
             ..Default::default()

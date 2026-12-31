@@ -13,8 +13,8 @@ if let localXCFrameworkPath = ProcessInfo.processInfo.environment["ADBLOCK_RUST_
 } else {
   cAdblockRustTarget = .binaryTarget(
     name: "CAdblockRust",
-    url: "https://github.com/atacan/adblock-rust-for-swift/releases/download/0.0.4/CAdblockRust.xcframework.zip",
-    checksum: "6b1375669d62f5aa36d71f8717ea9bd06f9d37d71c901d2e73ada83a7b81c206"
+    url: "https://github.com/atacan/adblock-rust-for-swift/releases/download/0.0.5/CAdblockRust.xcframework.zip",
+    checksum: "f07229f4197560d0cb852f1ccbaf3c6a879d2ad4c9876ca31e1b3ae8fd5509cd"
   )
 }
 

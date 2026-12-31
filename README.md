@@ -57,7 +57,7 @@ For app consumers, add the GitHub package URL in Xcode or in `Package.swift`:
 > each version's binary is hosted under its own release.
 
 ```swift
-.package(url: "https://github.com/atacan/adblock-rust-for-swift.git", from: "0.0.4")
+.package(url: "https://github.com/atacan/adblock-rust-for-swift.git", from: "0.0.5")
 ```
 
 Then add the product to your target:
@@ -124,6 +124,11 @@ let engine = try AdblockEngine(rules: rules)
 In production, cache downloaded list text and/or serialized engine data. Do not
 download and compile large lists on every page load.
 
+Serialized engine data is only a cache: its format changes between
+`adblock-rust` versions, and `AdblockEngine(serializedData:)` throws on data
+from an incompatible one. Keep the list text and rebuild the engine from it when
+that happens. Data written by `0.0.4` or earlier cannot be read by `0.0.5`.
+
 Import it from Swift:
 
 ```swift
@@ -178,19 +183,19 @@ in [Running a SwiftUI macOS App Without an Xcode Project](https://actondon.com/b
 
 ## Updating adblock-rust
 
-The Rust crate currently depends on the upstream repository directly:
+The Rust crate depends on a release tag of the upstream repository:
 
 ```toml
-adblock = { git = "https://github.com/brave/adblock-rust", ... }
+adblock = { git = "https://github.com/brave/adblock-rust", tag = "v0.14.0", ... }
 ```
 
-The exact upstream revision is pinned in
-`Native/adblock-rust-ffi/Cargo.lock`. To update it:
+To update it, change the tag in `Native/adblock-rust-ffi/Cargo.toml`, then:
 
 ```sh
 cd Native/adblock-rust-ffi
 cargo update -p adblock
 cd ../..
+./Scripts/write-notice.sh
 ./Scripts/build-xcframework.sh
 ```
 
