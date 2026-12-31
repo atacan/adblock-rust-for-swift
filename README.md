@@ -57,7 +57,7 @@ For app consumers, add the GitHub package URL in Xcode or in `Package.swift`:
 > each version's binary is hosted under its own release.
 
 ```swift
-.package(url: "https://github.com/atacan/adblock-rust-for-swift.git", from: "0.0.5")
+.package(url: "https://github.com/atacan/adblock-rust-for-swift.git", from: "0.1.0")
 ```
 
 Then add the product to your target:
@@ -127,7 +127,7 @@ download and compile large lists on every page load.
 Serialized engine data is only a cache: its format changes between
 `adblock-rust` versions, and `AdblockEngine(serializedData:)` throws on data
 from an incompatible one. Keep the list text and rebuild the engine from it when
-that happens. Data written by `0.0.4` or earlier cannot be read by `0.0.5`.
+that happens. Data written by `0.0.4` or earlier cannot be read by `0.0.5` or later.
 
 Import it from Swift:
 
