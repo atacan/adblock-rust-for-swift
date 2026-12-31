@@ -167,12 +167,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
   @MainActor private func installContentBlocker() async {
     do {
       let rules = try await downloadRules()
-      let converted = try AdblockEngine.contentBlockingRules(fromFilterSet: rules)
-      let ruleList = try await compileRuleList(json: converted.json)
-      blockedWebView.configuration.userContentController.add(ruleList)
-
-      let suffix = converted.truncated ? " Rules were truncated to WebKit's limit." : ""
-      statusLabel.stringValue = "Ad blocker ready on the left pane: EasyList + EasyPrivacy.\(suffix)"
+      let lists = try AdblockEngine.contentBlockingRuleLists(
+        fromFilterSet: rules,
+        includesCosmeticRules: true
+      )
+      for (index, json) in lists.enumerated() {
+        let ruleList = try await compileRuleList(json: json, index: index)
+        blockedWebView.configuration.userContentController.add(ruleList)
+      }
+      statusLabel.stringValue = "Ad blocker ready on the left pane: EasyList + EasyPrivacy."
     } catch {
       statusLabel.stringValue = "Ad blocker unavailable: \(error.localizedDescription)"
     }
@@ -193,10 +196,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     return lists.joined(separator: "\n")
   }
 
-  private func compileRuleList(json: String) async throws -> WKContentRuleList {
+  private func compileRuleList(json: String, index: Int) async throws -> WKContentRuleList {
     try await withCheckedThrowingContinuation { continuation in
       WKContentRuleListStore.default().compileContentRuleList(
-        forIdentifier: "AdblockWebViewApp.EasyListEasyPrivacy",
+        forIdentifier: "AdblockWebViewApp.EasyListEasyPrivacy.\(index)",
         encodedContentRuleList: json
       ) { ruleList, error in
         if let error {

@@ -16,8 +16,9 @@ repository layout.
 - Conversion from adblock filter syntax to WebKit `WKContentRuleList` JSON.
 - A C module (`CAdblockRust`) plus a small Swift wrapper (`AdblockRust`).
 
-This package does not currently expose cosmetic filtering, scriptlet resources,
-or Brave's full Shields integration. Those can be added later by extending the
+Cosmetic filtering is limited to what `WKContentRuleList` can express. This
+package does not currently expose the engine's own cosmetic filtering, scriptlet
+resources, or Brave's full Shields integration. Those can be added later by extending the
 Rust FFI surface.
 
 ## Build
@@ -147,12 +148,30 @@ let blocked = engine.shouldBlock(
 For `WKContentRuleListStore` on iOS or macOS:
 
 ```swift
-let converted = try AdblockEngine.contentBlockingRules(fromFilterSet: rules)
-try await WKContentRuleListStore.default().compileContentRuleList(
-  forIdentifier: "adblock",
-  encodedContentRuleList: converted.json
+let lists = try AdblockEngine.contentBlockingRuleLists(
+  fromFilterSet: rules,
+  includesCosmeticRules: true
 )
+for (index, json) in lists.enumerated() {
+  let list = try await WKContentRuleListStore.default().compileContentRuleList(
+    forIdentifier: "adblock-\(index)",
+    encodedContentRuleList: json
+  )
+  userContentController.add(list!)
+}
 ```
+
+WebKit accepts at most 150,000 rules per list (50,000 on older systems, see
+`maximumRulesPerList`), so a large filter set becomes several lists. Join all
+filter lists into one `rules` string before converting: exceptions only apply to
+the filter set they are passed with.
+
+`includesCosmeticRules` hides page elements matched by `##` rules, and honours
+`#@#` and `$generichide` exceptions. WebKit cannot express scriptlets, procedural
+filters, `:style()` or `google.*`-style rules, so those are skipped.
+
+`contentBlockingRules(fromFilterSet:)` returns a single list of network rules and
+drops blocking rules over the limit.
 
 ## Direct Xcode Project Use
 

@@ -45,6 +45,13 @@ typedef struct AbrContentBlockingRulesResult {
   char* error_message;
 } AbrContentBlockingRulesResult;
 
+typedef struct AbrContentBlockingRuleListsResult {
+  bool ok;
+  char** rule_lists;
+  size_t rule_lists_len;
+  char* error_message;
+} AbrContentBlockingRuleListsResult;
+
 AbrEngine* abr_engine_new(void);
 AbrEngine* abr_engine_from_rules(const uint8_t* rules,
                                  size_t rules_len,
@@ -73,6 +80,14 @@ abr_content_blocking_rules_from_filter_set(const uint8_t* rules,
                                            size_t rules_len);
 void abr_content_blocking_rules_result_destroy(
     AbrContentBlockingRulesResult result);
+
+AbrContentBlockingRuleListsResult
+abr_content_blocking_rule_lists_from_filter_set(const uint8_t* rules,
+                                                size_t rules_len,
+                                                bool include_cosmetic_rules,
+                                                size_t max_rules_per_list);
+void abr_content_blocking_rule_lists_result_destroy(
+    AbrContentBlockingRuleListsResult result);
 
 #ifdef __cplusplus
 }

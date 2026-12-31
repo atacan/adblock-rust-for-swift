@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
+use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
 use adblock::Engine;
 use std::ffi::{c_char, CStr, CString};
 use std::ptr;
 use std::slice;
+
+mod content_blocking;
 
 const MAX_IOS_CONTENT_BLOCKER_RULES: usize = 150_000;
 
@@ -29,6 +31,14 @@ pub struct AbrContentBlockingRulesResult {
     ok: bool,
     rules_json: *mut c_char,
     truncated: bool,
+    error_message: *mut c_char,
+}
+
+#[repr(C)]
+pub struct AbrContentBlockingRuleListsResult {
+    ok: bool,
+    rule_lists: *mut *mut c_char,
+    rule_lists_len: usize,
     error_message: *mut c_char,
 }
 
@@ -226,7 +236,11 @@ pub unsafe extern "C" fn abr_engine_serialize(engine: *const AbrEngine) -> AbrBy
 #[no_mangle]
 pub unsafe extern "C" fn abr_free_byte_buffer(buffer: AbrByteBuffer) {
     if !buffer.data.is_null() {
-        drop(Vec::from_raw_parts(buffer.data, buffer.len, buffer.capacity));
+        drop(Vec::from_raw_parts(
+            buffer.data,
+            buffer.len,
+            buffer.capacity,
+        ));
     }
 }
 
@@ -266,35 +280,10 @@ pub unsafe extern "C" fn abr_content_blocking_rules_from_filter_set(
         };
     };
 
-    let mut filter_set = FilterSet::new(true);
-    filter_set.add_filter_list(
-        rules.to_string(),
-        ParseOptions {
-            rule_types: RuleTypes::NetworkOnly,
-            ..Default::default()
-        },
-    );
-
-    let Ok((mut content_blocking_rules, _)) = filter_set.into_content_blocking() else {
-        return AbrContentBlockingRulesResult {
-            ok: false,
-            rules_json: ptr::null_mut(),
-            truncated: false,
-            error_message: string_to_c("failed to convert rules to content blockers".to_string()),
-        };
-    };
-
-    let rules_len = content_blocking_rules.len();
-    let truncated = if rules_len > MAX_IOS_CONTENT_BLOCKER_RULES {
-        content_blocking_rules.swap(rules_len - 1, MAX_IOS_CONTENT_BLOCKER_RULES - 1);
-        content_blocking_rules.truncate(MAX_IOS_CONTENT_BLOCKER_RULES);
-        true
-    } else {
-        false
-    };
-
-    match serde_json::to_string(&content_blocking_rules) {
-        Ok(rules_json) => AbrContentBlockingRulesResult {
+    let converted = content_blocking::network_rules(rules)
+        .and_then(|group| group.into_truncated_json(MAX_IOS_CONTENT_BLOCKER_RULES));
+    match converted {
+        Ok((rules_json, truncated)) => AbrContentBlockingRulesResult {
             ok: true,
             rules_json: string_to_c(rules_json),
             truncated,
@@ -303,8 +292,8 @@ pub unsafe extern "C" fn abr_content_blocking_rules_from_filter_set(
         Err(error) => AbrContentBlockingRulesResult {
             ok: false,
             rules_json: ptr::null_mut(),
-            truncated,
-            error_message: string_to_c(error.to_string()),
+            truncated: false,
+            error_message: string_to_c(error),
         },
     }
 }
@@ -314,5 +303,67 @@ pub unsafe extern "C" fn abr_content_blocking_rules_result_destroy(
     result: AbrContentBlockingRulesResult,
 ) {
     abr_free_string(result.rules_json);
+    abr_free_string(result.error_message);
+}
+
+fn content_blocking_rule_lists(
+    rules: &str,
+    include_cosmetic_rules: bool,
+    max_rules_per_list: usize,
+) -> Result<Vec<String>, String> {
+    let mut lists = content_blocking::network_rules(rules)?.into_json_lists(max_rules_per_list)?;
+    if include_cosmetic_rules {
+        for group in content_blocking::cosmetic_rules(rules) {
+            lists.extend(group.into_json_lists(max_rules_per_list)?);
+        }
+    }
+    Ok(lists)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn abr_content_blocking_rule_lists_from_filter_set(
+    rules: *const u8,
+    rules_len: usize,
+    include_cosmetic_rules: bool,
+    max_rules_per_list: usize,
+) -> AbrContentBlockingRuleListsResult {
+    let lists = bytes(rules, rules_len)
+        .ok_or_else(|| "rules pointer was null".to_string())
+        .and_then(|rules| {
+            std::str::from_utf8(rules).map_err(|_| "rules were not valid UTF-8".to_string())
+        })
+        .and_then(|rules| {
+            content_blocking_rule_lists(rules, include_cosmetic_rules, max_rules_per_list)
+        });
+
+    match lists {
+        Ok(lists) => {
+            let lists: Box<[*mut c_char]> = lists.into_iter().map(string_to_c).collect();
+            AbrContentBlockingRuleListsResult {
+                ok: true,
+                rule_lists_len: lists.len(),
+                rule_lists: Box::into_raw(lists).cast(),
+                error_message: ptr::null_mut(),
+            }
+        }
+        Err(error) => AbrContentBlockingRuleListsResult {
+            ok: false,
+            rule_lists: ptr::null_mut(),
+            rule_lists_len: 0,
+            error_message: string_to_c(error),
+        },
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn abr_content_blocking_rule_lists_result_destroy(
+    result: AbrContentBlockingRuleListsResult,
+) {
+    if !result.rule_lists.is_null() {
+        let lists = ptr::slice_from_raw_parts_mut(result.rule_lists, result.rule_lists_len);
+        for list in Box::from_raw(lists) {
+            abr_free_string(list);
+        }
+    }
     abr_free_string(result.error_message);
 }

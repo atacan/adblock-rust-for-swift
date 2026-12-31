@@ -177,6 +177,11 @@ public final class AdblockEngine {
     return Data(bytes: data, count: buffer.len)
   }
 
+  /// Converts network rules to a single WebKit rule list.
+  ///
+  /// Rules over WebKit's limit of 150,000 are dropped and `truncated` is set. Use
+  /// ``contentBlockingRuleLists(fromFilterSet:includesCosmeticRules:maximumRulesPerList:)`` to
+  /// keep them all.
   public static func contentBlockingRules(fromFilterSet rules: String) throws
     -> ContentBlockingRules
   {
@@ -198,6 +203,42 @@ public final class AdblockEngine {
       json: Self.string(result.rules_json) ?? "[]",
       truncated: result.truncated
     )
+  }
+
+  /// Converts a filter set to as many WebKit rule lists as it needs. Compile each one under its
+  /// own identifier and add them all to the same `WKUserContentController`.
+  ///
+  /// Exceptions only apply to the filter set they are passed with, so join all filter lists into
+  /// one `rules` string instead of converting them one by one.
+  ///
+  /// - Parameters:
+  ///   - includesCosmeticRules: Also hide page elements, for `##` rules that WebKit can express.
+  ///     Scriptlets, procedural filters and `:style()` rules are skipped.
+  ///   - maximumRulesPerList: WebKit's limit is 150,000, but 50,000 on older systems.
+  /// - Returns: The JSON of each list. Empty if the filter set blocks and hides nothing.
+  public static func contentBlockingRuleLists(
+    fromFilterSet rules: String,
+    includesCosmeticRules: Bool = false,
+    maximumRulesPerList: Int = 150_000
+  ) throws -> [String] {
+    var rules = rules
+    let result = rules.withUTF8 { buffer in
+      abr_content_blocking_rule_lists_from_filter_set(
+        buffer.baseAddress,
+        buffer.count,
+        includesCosmeticRules,
+        max(0, maximumRulesPerList)
+      )
+    }
+    defer { abr_content_blocking_rule_lists_result_destroy(result) }
+
+    guard result.ok else {
+      let message = Self.string(result.error_message)
+        ?? "Failed to convert rules to content-blocking JSON."
+      throw AdblockRustError.contentBlockerConversionFailed(message)
+    }
+    return UnsafeBufferPointer(start: result.rule_lists, count: result.rule_lists_len)
+      .compactMap { Self.string($0) }
   }
 
   private static func string(_ pointer: UnsafeMutablePointer<CChar>?) -> String? {

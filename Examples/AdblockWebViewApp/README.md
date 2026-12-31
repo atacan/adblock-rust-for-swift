@@ -10,8 +10,9 @@ On launch it downloads:
 - EasyPrivacy: `https://easylist.to/easylist/easyprivacy.txt`
 
 It joins both lists, converts them to WebKit content-blocker JSON with
-`AdblockEngine.contentBlockingRules(fromFilterSet:)`, compiles a
-`WKContentRuleList`, and attaches it to the left web view.
+`AdblockEngine.contentBlockingRuleLists(fromFilterSet:includesCosmeticRules:)`,
+compiles each result to a `WKContentRuleList`, and attaches them to the left web
+view.
 
 ## Run Without Xcode
 
