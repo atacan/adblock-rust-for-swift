@@ -58,7 +58,7 @@ For app consumers, add the GitHub package URL in Xcode or in `Package.swift`:
 > each version's binary is hosted under its own release.
 
 ```swift
-.package(url: "https://github.com/atacan/adblock-rust-for-swift.git", from: "0.1.0")
+.package(url: "https://github.com/atacan/adblock-rust-for-swift.git", from: "0.2.0")
 ```
 
 Then add the product to your target:
